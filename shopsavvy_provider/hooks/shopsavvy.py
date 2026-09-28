@@ -205,10 +205,13 @@ class ShopSavvyHook(BaseHook):
         :param format: ``"json"`` (default) or ``"csv"``.
         :returns: Raw API response dict.
         """
+        # The endpoint reads ``start``/``end`` (inclusive, ``end`` no later than
+        # today, span at most 366 days). ``start_date``/``end_date`` are only
+        # accepted through a server-side compatibility alias.
         params: Dict[str, Any] = {
             "ids": identifier,
-            "start_date": start_date,
-            "end_date": end_date,
+            "start": start_date,
+            "end": end_date,
         }
         if retailer:
             params["retailer"] = retailer

@@ -266,8 +266,11 @@ class TestShopSavvyHookGetPriceHistory(unittest.TestCase):
         with patch("requests.Session.request", return_value=mock_response) as mock_req:
             hook.get_price_history("B0CHBNXN1G", "2024-01-01", "2024-01-31")
             params = mock_req.call_args[1]["params"]
-            self.assertEqual(params["start_date"], "2024-01-01")
-            self.assertEqual(params["end_date"], "2024-01-31")
+            # The endpoint reads start/end; start_date/end_date is only a server alias.
+            self.assertEqual(params["start"], "2024-01-01")
+            self.assertEqual(params["end"], "2024-01-31")
+            self.assertNotIn("start_date", params)
+            self.assertNotIn("end_date", params)
             self.assertEqual(params["ids"], "B0CHBNXN1G")
 
     def test_history_includes_retailer_when_given(self):

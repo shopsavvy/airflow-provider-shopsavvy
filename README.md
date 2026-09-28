@@ -101,8 +101,8 @@ from shopsavvy_provider.operators.price_history import ShopSavvyPriceHistoryOper
 history = ShopSavvyPriceHistoryOperator(
     task_id="get_price_history",
     identifier="B0CHBNXN1G",
-    start_date="{{ macros.ds_add(ds, -30) }}",  # Airflow template macros work here
-    end_date="{{ ds }}",
+    start="{{ macros.ds_add(ds, -30) }}",  # Airflow template macros work here
+    end="{{ ds }}",
     output_path="/data/history.csv",
     output_format="csv",
 )
@@ -217,8 +217,8 @@ ShopSavvySearchOperator(
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `identifier` | `str` | required | Barcode, ASIN, URL, model number, or product name |
-| `start_date` | `str` | required | `YYYY-MM-DD`; supports Airflow template macros |
-| `end_date` | `str` | required | `YYYY-MM-DD`; supports Airflow template macros |
+| `start` | `str` | required | `YYYY-MM-DD`, inclusive; supports Airflow template macros |
+| `end` | `str` | required | `YYYY-MM-DD`, inclusive, today or earlier (max 366-day span); supports template macros |
 | `retailer` | `str` | `None` | Filter to one retailer |
 | `output_path` | `str` | `None` | Local or S3 path |
 | `output_format` | `str` | `json` | `json` or `csv` |

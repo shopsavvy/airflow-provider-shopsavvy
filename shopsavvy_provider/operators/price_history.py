@@ -25,8 +25,13 @@ class ShopSavvyPriceHistoryOperator(BaseOperator):
 
     :param identifier: Product identifier — barcode, ASIN, URL, model number,
         or product name.
-    :param start_date: Start of the date range in ``YYYY-MM-DD`` format.
-    :param end_date: End of the date range in ``YYYY-MM-DD`` format.
+    :param start: Start of the date range in ``YYYY-MM-DD`` format (inclusive).
+    :param end: End of the date range in ``YYYY-MM-DD`` format (inclusive, no
+        later than today; the range may span at most 366 days).
+
+    ``start``/``end`` are deliberately not named ``start_date``/``end_date``:
+    those are ``BaseOperator`` scheduling arguments (datetimes), and shadowing
+    them with template strings makes the DAG unserializable.
     :param retailer: Optionally filter to a single retailer domain.
     :param output_path: Optional filesystem or S3 path for output.
     :param output_format: ``"json"`` (default) or ``"csv"``.
@@ -35,15 +40,28 @@ class ShopSavvyPriceHistoryOperator(BaseOperator):
     :param conn_id: ShopSavvy Airflow connection ID (default: ``shopsavvy_default``).
     """
 
-    template_fields = ("identifier", "start_date", "end_date", "output_path")
+    template_fields = ("identifier", "start", "end", "output_path")
+
+    # Stable CSV/JSON columns, one row per price observation.
+    OUTPUT_FIELDS = (
+        "identifier",
+        "product",
+        "title",
+        "retailer",
+        "offer_id",
+        "timestamp",
+        "price",
+        "currency",
+        "availability",
+    )
     ui_color = "#fff3e0"
 
     def __init__(
         self,
         *,
         identifier: str,
-        start_date: str,
-        end_date: str,
+        start: str,
+        end: str,
         retailer: Optional[str] = None,
         output_path: Optional[str] = None,
         output_format: str = "json",
@@ -54,8 +72,8 @@ class ShopSavvyPriceHistoryOperator(BaseOperator):
     ) -> None:
         super().__init__(**kwargs)
         self.identifier = identifier
-        self.start_date = start_date
-        self.end_date = end_date
+        self.start = start
+        self.end = end
         self.retailer = retailer
         self.output_path = output_path
         self.output_format = output_format.lower()
@@ -68,14 +86,14 @@ class ShopSavvyPriceHistoryOperator(BaseOperator):
         self.log.info(
             "Fetching price history for %r from %s to %s",
             self.identifier,
-            self.start_date,
-            self.end_date,
+            self.start,
+            self.end,
         )
 
         response = hook.get_price_history(
             identifier=self.identifier,
-            start_date=self.start_date,
-            end_date=self.end_date,
+            start_date=self.start,
+            end_date=self.end,
             retailer=self.retailer,
         )
 
@@ -95,19 +113,27 @@ class ShopSavvyPriceHistoryOperator(BaseOperator):
     # ------------------------------------------------------------------
 
     def _extract_history(self, response: Dict[str, Any]) -> List[Dict[str, Any]]:
-        """Flatten price history entries from the response."""
+        """Flatten ``data[].offers[].history[]`` into one row per observation."""
         data = response.get("data", [])
         if not isinstance(data, list):
             return []
         entries: List[Dict[str, Any]] = []
-        for item in data:
-            for history_point in item.get("price_history", []):
-                row = {
-                    "identifier": self.identifier,
-                    "retailer": item.get("retailer"),
-                    **history_point,
-                }
-                entries.append(row)
+        for product in data:
+            for offer in product.get("offers") or []:
+                for point in offer.get("history") or []:
+                    entries.append(
+                        {
+                            "identifier": self.identifier,
+                            "product": product.get("shopsavvy"),
+                            "title": product.get("title"),
+                            "retailer": offer.get("retailer"),
+                            "offer_id": offer.get("id"),
+                            "timestamp": point.get("timestamp"),
+                            "price": point.get("price"),
+                            "currency": point.get("currency"),
+                            "availability": point.get("availability"),
+                        }
+                    )
         return entries
 
     def _write_output(self, entries: List[Dict[str, Any]]) -> None:
@@ -145,13 +171,12 @@ class ShopSavvyPriceHistoryOperator(BaseOperator):
         )
         self.log.info("Price history uploaded to %s", self.output_path)
 
-    @staticmethod
-    def _to_csv(entries: List[Dict[str, Any]]) -> str:
+    @classmethod
+    def _to_csv(cls, entries: List[Dict[str, Any]]) -> str:
         if not entries:
             return ""
         buf = io.StringIO()
-        fields = list(entries[0].keys())
-        writer = csv.DictWriter(buf, fieldnames=fields, extrasaction="ignore")
+        writer = csv.DictWriter(buf, fieldnames=cls.OUTPUT_FIELDS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(entries)
         return buf.getvalue()

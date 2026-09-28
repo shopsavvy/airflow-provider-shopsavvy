@@ -83,8 +83,8 @@ def daily_price_etl():
             task_id=f"history_{name}",
             identifier=identifier,
             # Airflow template macros: yesterday back 30 days → yesterday
-            start_date="{{ macros.ds_add(ds, -30) }}",
-            end_date="{{ ds }}",
+            start="{{ macros.ds_add(ds, -30) }}",
+            end="{{ ds }}",
             output_path=f"{OUTPUT_DIR}/history_{name}.csv",
             output_format="csv",
             push_to_xcom=True,
@@ -106,8 +106,9 @@ def daily_price_etl():
 
             history_count = 0
             if history_response:
-                for item in history_response.get("data", []):
-                    history_count += len(item.get("price_history", []))
+                for product in history_response.get("data", []):
+                    for offer in product.get("offers", []):
+                        history_count += len(offer.get("history") or [])
 
             lines.append(
                 f"  {name}: {offer_count} offer(s), {history_count} history point(s)"
