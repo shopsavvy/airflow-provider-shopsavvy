@@ -34,7 +34,7 @@ pip install "airflow-provider-shopsavvy[amazon]"
 pip install "airflow-provider-shopsavvy[slack]"
 ```
 
-Requires **Apache Airflow 2.4+** and **Python 3.8+**.
+Requires **Apache Airflow 2.4+** (Airflow 3 supported) and **Python 3.9+**.
 
 ---
 
@@ -48,7 +48,7 @@ Requires **Apache Airflow 2.4+** and **Python 3.8+**.
    | **Connection Id** | `shopsavvy_default` (or any name you prefer) |
    | **Connection Type** | `shopsavvy` |
    | **Host** | `https://api.shopsavvy.com/v1` (leave blank to use the default) |
-   | **Password** | Your ShopSavvy API key |
+   | **API Key** (the Password field) | Your ShopSavvy API key |
 
 3. Save.
 
@@ -107,6 +107,10 @@ history = ShopSavvyPriceHistoryOperator(
     output_format="csv",
 )
 ```
+
+The file output has one row per price observation with the columns
+`identifier, product, title, retailer, offer_id, timestamp, price, currency,
+availability`. The raw API response is pushed to XCom under `price_history`.
 
 ### Wait for a price drop
 
@@ -242,15 +246,20 @@ ShopSavvySearchOperator(
 
 ## Running the tests
 
+From a source checkout, with Airflow installed using its
+[constraints file](https://airflow.apache.org/docs/apache-airflow/stable/installation/installing-from-pypi.html):
+
 ```bash
-pip install "airflow-provider-shopsavvy[dev]"
+pip install -e ".[test]"
 pytest tests/ -v
 ```
 
-Or use the included script:
+Or let the included script build an isolated environment (defaults to
+Airflow 2.11.2; override with `AIRFLOW_VERSION`):
 
 ```bash
 bash test.sh
+AIRFLOW_VERSION=3.3.2 bash test.sh
 ```
 
 ---
@@ -263,6 +272,7 @@ MIT — see [LICENSE](LICENSE).
 
 ## Links
 
+- [ShopSavvy for Apache Airflow](https://shopsavvy.com/integrations/airflow)
 - [ShopSavvy Data API documentation](https://shopsavvy.com/data/documentation)
 - [ShopSavvy website](https://shopsavvy.com)
 - [GitHub](https://github.com/shopsavvy/airflow-provider-shopsavvy)
