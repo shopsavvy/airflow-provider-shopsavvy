@@ -47,7 +47,7 @@ Requires **Apache Airflow 2.4+** and **Python 3.8+**.
    |---|---|
    | **Connection Id** | `shopsavvy_default` (or any name you prefer) |
    | **Connection Type** | `shopsavvy` |
-   | **Host** | `https://data.shopsavvy.com/v1` (leave blank to use the default) |
+   | **Host** | `https://api.shopsavvy.com/v1` (leave blank to use the default) |
    | **Password** | Your ShopSavvy API key |
 
 3. Save.

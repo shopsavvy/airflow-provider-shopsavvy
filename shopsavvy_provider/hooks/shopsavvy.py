@@ -4,7 +4,7 @@ ShopSavvyHook — Airflow connection management for the ShopSavvy Data API.
 Configure via Airflow UI (Admin > Connections):
   - Conn Id:   shopsavvy_default  (or any name you prefer)
   - Conn Type: shopsavvy
-  - Host:      https://data.shopsavvy.com/v1   (optional; uses default if blank)
+  - Host:      https://api.shopsavvy.com/v1   (optional; uses default if blank)
   - Password:  <your ShopSavvy API key>
 
 The hook also reads SHOPSAVVY_API_KEY from the environment as a fallback
@@ -21,7 +21,7 @@ from urllib3.util.retry import Retry
 from airflow.hooks.base import BaseHook
 
 
-DEFAULT_API_BASE_URL = "https://data.shopsavvy.com/v1"
+DEFAULT_API_BASE_URL = "https://api.shopsavvy.com/v1"
 DEFAULT_CONN_ID = "shopsavvy_default"
 
 # Retry on transient server errors and connection issues

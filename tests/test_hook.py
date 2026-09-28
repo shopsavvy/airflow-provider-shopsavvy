@@ -82,6 +82,10 @@ class TestShopSavvyHookApiKeyResolution(unittest.TestCase):
 
 
 class TestShopSavvyHookBaseUrlResolution(unittest.TestCase):
+    def test_default_base_url_is_the_data_api_host(self):
+        # data.shopsavvy.com has no DNS record; the Data API lives on api.shopsavvy.com.
+        self.assertEqual(DEFAULT_API_BASE_URL, "https://api.shopsavvy.com/v1")
+
     @patch.object(ShopSavvyHook, "get_connection", return_value=_make_mock_connection(host=""))
     def test_default_base_url_when_host_empty(self, _mock_conn):
         hook = ShopSavvyHook()
