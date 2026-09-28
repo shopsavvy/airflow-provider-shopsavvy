@@ -6,7 +6,10 @@ import json
 import os
 from typing import Any, Dict, Optional
 
-from airflow.models import BaseOperator
+try:  # Airflow 3: public Task SDK location
+    from airflow.sdk import BaseOperator
+except ImportError:  # Airflow 2.x
+    from airflow.models import BaseOperator
 
 from shopsavvy_provider.hooks.shopsavvy import ShopSavvyHook
 

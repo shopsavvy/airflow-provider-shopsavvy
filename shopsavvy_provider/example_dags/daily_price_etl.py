@@ -18,7 +18,10 @@ Prerequisites
 
 from datetime import datetime, timedelta
 
-from airflow.decorators import dag, task
+try:  # Airflow 3: public Task SDK location
+    from airflow.sdk import dag, task
+except ImportError:  # Airflow 2.x
+    from airflow.decorators import dag, task
 
 from shopsavvy_provider.operators.offers import ShopSavvyOffersOperator
 from shopsavvy_provider.operators.price_history import ShopSavvyPriceHistoryOperator

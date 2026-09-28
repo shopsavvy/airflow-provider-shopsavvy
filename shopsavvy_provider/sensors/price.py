@@ -4,7 +4,10 @@ ShopSavvyPriceSensor — wait until a product's price drops below a threshold.
 
 from typing import Any, Dict, List, Optional
 
-from airflow.sensors.base import BaseSensorOperator
+try:  # Airflow 3: public Task SDK location
+    from airflow.sdk import BaseSensorOperator
+except ImportError:  # Airflow 2.x
+    from airflow.sensors.base import BaseSensorOperator
 
 from shopsavvy_provider.hooks.shopsavvy import ShopSavvyHook
 

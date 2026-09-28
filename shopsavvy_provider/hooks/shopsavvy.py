@@ -18,7 +18,12 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from airflow.hooks.base import BaseHook
+from airflow.exceptions import AirflowNotFoundException
+
+try:  # Airflow 3: public Task SDK location
+    from airflow.sdk import BaseHook
+except ImportError:  # Airflow 2.x
+    from airflow.hooks.base import BaseHook
 
 
 DEFAULT_API_BASE_URL = "https://api.shopsavvy.com/v1"
@@ -59,14 +64,23 @@ class ShopSavvyHook(BaseHook):
     # Connection resolution
     # ------------------------------------------------------------------
 
+    def _connection_or_none(self) -> Optional[Any]:
+        """Return the Airflow connection, or ``None`` if it is not defined.
+
+        Only a missing connection is tolerated (the SHOPSAVVY_API_KEY env var
+        then applies); any other error, e.g. an unreachable metadata DB or a
+        broken secrets backend, propagates instead of being masked.
+        """
+        try:
+            return self.get_connection(self.conn_id)
+        except AirflowNotFoundException:
+            return None
+
     def _resolve_api_key(self) -> str:
         """Return the API key, preferring the Airflow connection."""
-        try:
-            conn = self.get_connection(self.conn_id)
-            if conn.password:
-                return conn.password
-        except Exception:
-            pass
+        conn = self._connection_or_none()
+        if conn is not None and conn.password:
+            return conn.password
 
         env_key = os.environ.get("SHOPSAVVY_API_KEY")
         if env_key:
@@ -80,17 +94,26 @@ class ShopSavvyHook(BaseHook):
 
     def _resolve_base_url(self) -> str:
         """Return the API base URL from the connection host, or the default."""
-        try:
-            conn = self.get_connection(self.conn_id)
-            if conn.host:
-                host = conn.host.rstrip("/")
-                # Allow bare hostname — prepend https
-                if not host.startswith("http"):
-                    host = "https://" + host
-                return host
-        except Exception:
-            pass
+        conn = self._connection_or_none()
+        if conn is not None and conn.host:
+            host = conn.host.rstrip("/")
+            # Allow bare hostname — prepend https
+            if not host.startswith("http"):
+                host = "https://" + host
+            return host
         return DEFAULT_API_BASE_URL
+
+    @classmethod
+    def get_ui_field_behaviour(cls) -> Dict[str, Any]:
+        """Tailor the Airflow connection form: only Host and the API key apply."""
+        return {
+            "hidden_fields": ["schema", "login", "port", "extra"],
+            "relabeling": {"password": "API Key"},
+            "placeholders": {
+                "host": DEFAULT_API_BASE_URL + " (leave blank for the default)",
+                "password": "ss_live_...",
+            },
+        }
 
     # ------------------------------------------------------------------
     # Session management

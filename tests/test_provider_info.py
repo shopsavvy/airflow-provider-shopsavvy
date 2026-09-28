@@ -57,8 +57,15 @@ def test_providers_manager_discovers_provider_and_hook():
 
     pm = ProvidersManager()
     assert "airflow-provider-shopsavvy" in pm.providers
-    pm.initialize_providers_hooks()
-    hook_info = pm.hooks.get("shopsavvy")
+
+    try:  # Airflow 3 resolves hooks through the Task SDK runtime manager
+        from airflow.sdk.providers_manager_runtime import ProvidersManagerTaskRuntime
+
+        hook_registry = ProvidersManagerTaskRuntime()
+    except ImportError:  # Airflow 2.x
+        hook_registry = pm
+    hook_registry.initialize_providers_hooks()
+    hook_info = hook_registry.hooks.get("shopsavvy")
     assert hook_info is not None
     assert hook_info.hook_class_name == "shopsavvy_provider.hooks.shopsavvy.ShopSavvyHook"
     assert hook_info.package_name == "airflow-provider-shopsavvy"

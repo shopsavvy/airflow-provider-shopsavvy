@@ -10,6 +10,8 @@ import os
 import unittest
 from unittest.mock import MagicMock, patch
 
+from airflow.exceptions import AirflowNotFoundException
+
 from shopsavvy_provider.hooks.shopsavvy import DEFAULT_API_BASE_URL, ShopSavvyHook
 
 
@@ -60,7 +62,7 @@ class TestShopSavvyHookApiKeyResolution(unittest.TestCase):
         hook = ShopSavvyHook()
         self.assertEqual(hook._resolve_api_key(), "ss_from_conn")
 
-    @patch.object(ShopSavvyHook, "get_connection", side_effect=Exception("no conn"))
+    @patch.object(ShopSavvyHook, "get_connection", side_effect=AirflowNotFoundException("no conn"))
     def test_falls_back_to_env_var(self, _mock_conn):
         with patch.dict(os.environ, {"SHOPSAVVY_API_KEY": "ss_env_key"}):
             hook = ShopSavvyHook()
@@ -72,13 +74,34 @@ class TestShopSavvyHookApiKeyResolution(unittest.TestCase):
             hook = ShopSavvyHook()
             self.assertEqual(hook._resolve_api_key(), "ss_env_key")
 
-    @patch.object(ShopSavvyHook, "get_connection", side_effect=Exception("no conn"))
+    @patch.object(ShopSavvyHook, "get_connection", side_effect=AirflowNotFoundException("no conn"))
     def test_raises_when_no_key_available(self, _mock_conn):
         env = {k: v for k, v in os.environ.items() if k != "SHOPSAVVY_API_KEY"}
         with patch.dict(os.environ, env, clear=True):
             hook = ShopSavvyHook()
             with self.assertRaises(ValueError):
                 hook._resolve_api_key()
+
+
+class TestShopSavvyHookConnectionErrors(unittest.TestCase):
+    @patch.object(ShopSavvyHook, "get_connection", side_effect=RuntimeError("metadata DB unreachable"))
+    def test_non_missing_connection_errors_propagate(self, _mock_conn):
+        # Only "connection not defined" falls through to the env var; other
+        # failures must surface rather than silently using a different key/host.
+        with patch.dict(os.environ, {"SHOPSAVVY_API_KEY": "ss_env_key"}):
+            hook = ShopSavvyHook()
+            with self.assertRaises(RuntimeError):
+                hook._resolve_api_key()
+            with self.assertRaises(RuntimeError):
+                hook._resolve_base_url()
+
+
+class TestShopSavvyHookUiFieldBehaviour(unittest.TestCase):
+    def test_password_relabelled_as_api_key(self):
+        behaviour = ShopSavvyHook.get_ui_field_behaviour()
+        self.assertEqual(behaviour["relabeling"]["password"], "API Key")
+        self.assertIn("login", behaviour["hidden_fields"])
+        self.assertNotIn("host", behaviour["hidden_fields"])
 
 
 class TestShopSavvyHookBaseUrlResolution(unittest.TestCase):
@@ -109,7 +132,7 @@ class TestShopSavvyHookBaseUrlResolution(unittest.TestCase):
         hook = ShopSavvyHook()
         self.assertEqual(hook._resolve_base_url(), "https://custom.api.example.com/v2")
 
-    @patch.object(ShopSavvyHook, "get_connection", side_effect=Exception("no conn"))
+    @patch.object(ShopSavvyHook, "get_connection", side_effect=AirflowNotFoundException("no conn"))
     def test_default_url_when_connection_fails(self, _mock_conn):
         hook = ShopSavvyHook()
         self.assertEqual(hook._resolve_base_url(), DEFAULT_API_BASE_URL)
