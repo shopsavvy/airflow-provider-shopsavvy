@@ -79,3 +79,6 @@ webserver_config.py
 *.swp
 *.swo
 .DS_Store
+
+# test.sh virtualenv (includes its AIRFLOW_HOME)
+.venv-test/

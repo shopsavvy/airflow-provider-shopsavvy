@@ -1,46 +1,39 @@
 #!/usr/bin/env bash
-# test.sh — Run the airflow-provider-shopsavvy unit tests.
+# test.sh — Run the airflow-provider-shopsavvy test suite against a real Airflow.
 #
 # Usage:
-#   bash test.sh           # run all tests
-#   bash test.sh -v        # verbose output
-#   bash test.sh -k hook   # filter by test name
+#   bash test.sh                          # Airflow 2.11.2 (default)
+#   AIRFLOW_VERSION=3.3.2 bash test.sh    # any Airflow release with a constraints file
+#   bash test.sh -k hook                  # extra args are passed to pytest
 #
-# The script installs the package and its dev dependencies into a temporary
-# virtual environment so it does not pollute the system Python.  Airflow and
-# its dependencies are installed in --no-deps mode to keep the install fast;
-# the tests mock the Airflow internals they need so a full Airflow install is
-# not required.
+# Creates .venv-test/ (gitignored) and installs Airflow with the official
+# constraints file for the current Python, then this package with [test].
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VENV_DIR="${SCRIPT_DIR}/.venv-test"
+AIRFLOW_VERSION="${AIRFLOW_VERSION:-2.11.2}"
 
 echo "==> Setting up test environment in ${VENV_DIR}"
-
 if [ ! -d "${VENV_DIR}" ]; then
   python3 -m venv "${VENV_DIR}"
 fi
-
 # shellcheck source=/dev/null
 source "${VENV_DIR}/bin/activate"
 
-echo "==> Installing dependencies"
-pip install --quiet --upgrade pip
-# Install Airflow core first (constraint file keeps deps manageable)
-PYTHON_VERSION="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
-AIRFLOW_VERSION="2.8.1"
+PYTHON_VERSION="$(python -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
 CONSTRAINT_URL="https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-${PYTHON_VERSION}.txt"
 
-pip install --quiet "apache-airflow==${AIRFLOW_VERSION}" --constraint "${CONSTRAINT_URL}" || \
-  pip install --quiet "apache-airflow==${AIRFLOW_VERSION}"
+echo "==> Installing apache-airflow==${AIRFLOW_VERSION} (constraints for Python ${PYTHON_VERSION})"
+pip install --quiet --upgrade pip
+pip install --quiet "apache-airflow==${AIRFLOW_VERSION}" --constraint "${CONSTRAINT_URL}"
+pip install --quiet -e "${SCRIPT_DIR}[test]"
 
-# Install the provider package itself in editable mode with dev extras
-pip install --quiet -e "${SCRIPT_DIR}[dev]"
+# Keep Airflow's config/metadata out of ~/airflow.
+export AIRFLOW_HOME="${VENV_DIR}/airflow-home"
+export AIRFLOW__CORE__LOAD_EXAMPLES=False
 
 echo "==> Running tests"
-pytest "${SCRIPT_DIR}/tests/" "$@"
-
-echo ""
-echo "==> All tests passed."
+cd "${SCRIPT_DIR}"
+pytest tests/ "$@"
